@@ -10,6 +10,7 @@ public sealed class SettingsPanel : UserControl
     readonly TextBox _pattern = new() { Width = 200 }, _kilo = new() { Width = 200 };
     readonly TextBox _smDir = new() { Width = 360 }, _smConn = new() { Width = 360 }, _smUser = new() { Width = 200 }, _smPass = new() { Width = 200, UseSystemPasswordChar = true };
     readonly ComboBox _match = new() { Width = 260, DropDownStyle = ComboBoxStyle.DropDownList };
+    readonly NumericUpDown _offset = new() { Minimum = 0, Maximum = 99999999, Width = 90 };
     readonly NumericUpDown _task = new() { Minimum = 0, Maximum = 999999, Width = 80 };
     readonly NumericUpDown _large = new() { Minimum = 1, Maximum = 1000, Width = 80 };
     readonly CheckBox _auto = new() { Text = "Sync automatically every", AutoSize = true };
@@ -26,7 +27,9 @@ public sealed class SettingsPanel : UserControl
     {
         _cfg = cfg.Clone();
         Dock = DockStyle.Fill; AutoScroll = true;
-        _match.Items.AddRange(["Scale Manager item number = Phenix code", "Scale Manager PLU number = Phenix code"]);
+        // Order must follow the MatchBy enum: the selected index is cast to it.
+        _match.Items.AddRange(["Scale Manager item number = Phenix code", "Scale Manager PLU number = Phenix code", "Scale Manager PLU number + offset = Phenix code"]);
+        _match.SelectedIndexChanged += (_, _) => _offset.Enabled = _match.SelectedIndex == (int)MatchBy.PluPlusOffset;
 
         var t = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Padding = new Padding(10), Dock = DockStyle.Top };
         void Head(string s) { t.Controls.Add(new Label { Text = s, Font = new Font(Font, FontStyle.Bold), AutoSize = true, Padding = new Padding(0, 10, 0, 2) }); t.SetColumnSpan(t.Controls[^1], 2); }
@@ -51,7 +54,8 @@ public sealed class SettingsPanel : UserControl
         Head("Scale Manager");
         Row("Install folder", _smDir);
         Row("DB connection (optional)", Flow(_smConn, new Label { Text = "empty = read from Scale Manager", AutoSize = true, Anchor = AnchorStyles.Left }));
-        Row("Match PLUs by", _match);
+        Row("Match PLUs by", Flow(_match, new Label { Text = "offset", AutoSize = true, Anchor = AnchorStyles.Left }, _offset,
+            new Label { Text = "(100000: PLU 1149 = Phenix item 101149)", AutoSize = true, Anchor = AnchorStyles.Left }));
         Row("Send task number", Flow(_task, new Label { Text = "scheduled task in Scale Manager that sends PLUs to the scales", AutoSize = true, Anchor = AnchorStyles.Left }));
         Row("Scale Manager user", _smUser);
         Row("Scale Manager password", Flow(_smPass, testSm));
@@ -112,7 +116,7 @@ public sealed class SettingsPanel : UserControl
             Saved?.Invoke(cfg.Clone());
             _status.ForeColor = errs.Count == 0 ? Color.DarkGreen : Color.DarkOrange;
             _status.Text = errs.Count == 0 ? "Saved." : "Saved, but: " + string.Join(" ", errs);
-            Log.Info($"Settings saved (server {cfg.PhenixHost}, company {cfg.CompanyId}, branch {cfg.BranchId} \"{cfg.BranchName}\", match by {cfg.MatchBy}, task {cfg.SendTaskNo}, auto {cfg.AutoSync}/{cfg.AutoSyncMinutes} min).");
+            Log.Info($"Settings saved (server {cfg.PhenixHost}, company {cfg.CompanyId}, branch {cfg.BranchId} \"{cfg.BranchName}\", match by {cfg.MatchBy}{(cfg.MatchBy == MatchBy.PluPlusOffset ? $" {cfg.PluOffset}" : "")}, task {cfg.SendTaskNo}, auto {cfg.AutoSync}/{cfg.AutoSyncMinutes} min).");
         };
     }
 
@@ -137,7 +141,8 @@ public sealed class SettingsPanel : UserControl
         _branch.Items.Clear(); if (c.BranchId >= 0) { _branch.Items.Add(new Choice(c.BranchId, c.BranchName)); _branch.SelectedIndex = 0; }
         _pattern.Text = c.BarcodePattern; _kilo.Text = c.KiloUnitName;
         _smDir.Text = c.ScaleManagerDir; _smConn.Text = c.ScaleManagerConnectionString;
-        _match.SelectedIndex = c.MatchBy == MatchBy.ItemNo ? 0 : 1;
+        _match.SelectedIndex = (int)c.MatchBy;
+        _offset.Value = Math.Clamp(c.PluOffset, 0, 99999999); _offset.Enabled = c.MatchBy == MatchBy.PluPlusOffset;
         _task.Value = Math.Clamp(c.SendTaskNo, 0, 999999); _smUser.Text = c.SmUser; _smPass.Text = c.SmPassword;
         _large.Value = Math.Clamp(c.LargeChangePercent, 1, 1000);
         _auto.Checked = c.AutoSync; _autoMin.Value = Math.Clamp(c.AutoSyncMinutes, 1, 1440); _fullHours.Value = Math.Clamp(c.FullReloadHours, 1, 168);
@@ -152,7 +157,7 @@ public sealed class SettingsPanel : UserControl
         else { c.BranchId = -1; c.BranchName = ""; }
         c.BarcodePattern = _pattern.Text.Trim(); c.KiloUnitName = _kilo.Text.Trim();
         c.ScaleManagerDir = _smDir.Text.Trim(); c.ScaleManagerConnectionString = _smConn.Text.Trim();
-        c.MatchBy = _match.SelectedIndex == 1 ? MatchBy.PluNo : MatchBy.ItemNo;
+        c.MatchBy = (MatchBy)Math.Max(0, _match.SelectedIndex); c.PluOffset = (int)_offset.Value;
         c.SendTaskNo = (int)_task.Value; c.SmUser = _smUser.Text.Trim(); c.SmPassword = _smPass.Text;
         c.LargeChangePercent = _large.Value;
         c.AutoSync = _auto.Checked; c.AutoSyncMinutes = (int)_autoMin.Value; c.FullReloadHours = (int)_fullHours.Value;

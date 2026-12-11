@@ -91,7 +91,7 @@ public sealed class SyncEngine(AppConfig cfg)
 
         foreach (var p in plus.OrderBy(p => p.FolderNo).ThenBy(p => p.PluNo))
         {
-            var key = cfg.MatchBy == MatchBy.ItemNo ? p.ItemNo.Trim() : p.PluNo.ToString();
+            var key = cfg.PhenixCodeFor(p.PluNo, p.ItemNo);
             snap.ByCode.TryGetValue(key, out var ph);
             if (ph == null) { plan.Rows.Add(new PlanRow { Plu = p, Status = RowStatus.NotInPhenix }); continue; }
             matched.Add(key);

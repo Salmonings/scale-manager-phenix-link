@@ -5,7 +5,17 @@ using System.Text.Json.Serialization;
 
 namespace PhenixScaleSync;
 
-public enum MatchBy { ItemNo, PluNo }
+/// <summary>How a Scale Manager PLU finds its Phenix item.</summary>
+/// <remarks>Values are saved by name in config.json, so new ones go at the end.</remarks>
+public enum MatchBy
+{
+    /// <summary>PLU item number = Phenix code.</summary>
+    ItemNo,
+    /// <summary>PLU number = Phenix code.</summary>
+    PluNo,
+    /// <summary>PLU number + <see cref="AppConfig.PluOffset"/> = Phenix code (e.g. PLU 1149 → item 101149).</summary>
+    PluPlusOffset,
+}
 
 /// <summary>All settings, saved as JSON under %ProgramData%\PhenixScaleSync. Passwords are DPAPI-protected (machine scope).</summary>
 public sealed class AppConfig
@@ -27,7 +37,8 @@ public sealed class AppConfig
     // Scale Manager
     public string ScaleManagerDir { get; set; } = @"C:\Program Files (x86)\Scale Manager";
     public string ScaleManagerConnectionString { get; set; } = "";   // empty = read from Scale Manager.exe.config
-    public MatchBy MatchBy { get; set; } = MatchBy.ItemNo;
+    public MatchBy MatchBy { get; set; } = MatchBy.PluPlusOffset;
+    public int PluOffset { get; set; } = 100000;                    // used by MatchBy.PluPlusOffset
     public int SendTaskNo { get; set; } = 0;
     public string SmUser { get; set; } = "admin";
     public string SmPasswordProtected { get; set; } = "";
@@ -89,6 +100,7 @@ public sealed class AppConfig
         try { _ = new System.Text.RegularExpressions.Regex(BarcodePattern); } catch { e.Add("Barcode pattern is not a valid regular expression."); }
         if (string.IsNullOrWhiteSpace(KiloUnitName)) e.Add("Kilo unit name is empty.");
         if (LargeChangePercent <= 0) e.Add("Large-change percent must be above 0.");
+        if (MatchBy == MatchBy.PluPlusOffset && PluOffset < 0) e.Add("PLU offset must not be negative.");
         if (forApply)
         {
             if (SendTaskNo <= 0) e.Add("Scale Manager send task number is not set.");
@@ -100,6 +112,15 @@ public sealed class AppConfig
         }
         return e;
     }
+
+    /// <summary>The Phenix code a PLU should match under the current <see cref="MatchBy"/> setting.</summary>
+    public string PhenixCodeFor(int pluNo, string itemNo) => MatchBy switch
+    {
+        MatchBy.ItemNo => itemNo.Trim(),
+        MatchBy.PluNo => pluNo.ToString(),
+        MatchBy.PluPlusOffset => ((long)PluOffset + pluNo).ToString(),
+        _ => throw new InvalidOperationException($"Unknown match mode {MatchBy}."),
+    };
 
     static string Protect(string plain)
     {
