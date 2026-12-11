@@ -1,0 +1,12 @@
+# Build output
+bin/
+obj/
+
+# IDE / user files
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Local test databases / backups
+*.dump
