@@ -124,6 +124,14 @@ var byPlu = cfg.Clone(); byPlu.MatchBy = MatchBy.PluNo;
 var plan5 = await NewEngine(byPlu).BuildPlanAsync(false, progress, ct);
 Check(plan5.Rows.Where(r => r.Plu.Id.StartsWith("T-")).All(r => r.Status == RowStatus.NotInPhenix), "match by PLU number: 3–4 digit PLUs do not match 6-digit codes");
 
+// --- 7b. Match by PLU number + 100000: same key as the item number whenever item = 100000 + PLU
+var byOffset = cfg.Clone(); byOffset.MatchBy = MatchBy.PluPlusOffset; byOffset.PluOffset = 100000;
+Check(byOffset.PhenixCodeFor(1149, "x") == "101149" && byOffset.PhenixCodeFor(7, "") == "100007", "PLU + 100000 key: 1149 → 101149, 7 → 100007");
+var plan5b = await NewEngine(byOffset).BuildPlanAsync(false, progress, ct);
+var plan5i = await NewEngine(cfg).BuildPlanAsync(false, progress, ct);
+var aligned = plan5i.Rows.Where(r => r.Plu.ItemNo.Trim() == (100000L + r.Plu.PluNo).ToString()).ToList();
+Check(aligned.All(r => plan5b.Rows.Single(o => o.Plu.Id == r.Plu.Id).Status == r.Status), $"PLU + 100000 matches like item number where item = 100000 + PLU ({aligned.Count} PLUs)");
+
 // --- 8. Refuses to apply when the send task is not usable (nothing written)
 await Exec("update t_plu set unit_price_a = 250 where id = 'T-A'");
 var plan6 = await NewEngine(cfg).BuildPlanAsync(false, progress, ct);

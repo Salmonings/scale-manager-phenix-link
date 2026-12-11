@@ -17,7 +17,7 @@ settings.
    - The first run downloads all items (≈80,000 items, about 10 minutes). After that only changes are fetched (a few
      seconds), with a full reload once a day as a safety net.
 2. **Scale Manager.** Reads the PLUs from Scale Manager's database and matches each PLU to a Phenix item by
-   **item number** (default) or **PLU number** (setting). The new price is converted to the PLU's own price unit:
+   **PLU number + 100000** (default: PLU 1149 ↔ Phenix item 101149), **item number** or **PLU number** (setting). The new price is converted to the PLU's own price unit:
    kg = price/kg, 100g = ÷10, 500g = ÷2, g = ÷1000. PLUs priced per piece or per pound are skipped.
 3. **Preview.** Shows every price that would change. Changes bigger than the "large change" limit (default 30%)
    are only written if you tick them; automatic sync never writes them.
@@ -107,8 +107,9 @@ Then:
    - Enter the Phenix username and password, then press **Test Phenix login**.
 
    **Matching**
-   - *Match PLUs by*: choose **item number** if the scale PLUs carry the 6-digit Phenix code as item number (PLU numbers
-     themselves may be 3–4 digits). Choose **PLU number** if the PLU number itself is the Phenix code.
+   - *Match PLUs by*: choose **PLU number + offset** (default, offset `100000`) if the Phenix item code is the PLU
+     number plus 100000, e.g. PLU `1149` → Phenix item `101149`. Choose **item number** if the scale PLUs carry the
+     6-digit Phenix code as item number. Choose **PLU number** if the PLU number itself is the Phenix code.
 
    **Scale Manager**
    - Send task number (from step 2), then the Scale Manager username and password.
